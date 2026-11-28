@@ -1,0 +1,42 @@
+# Capstone Cube Orange+ baseline params. Load in Mission Planner:
+#   Config > Full Parameter List > Load from file > Write Params > reboot.
+# Do the normal setup wizard first (frame, accel, compass, radio, ESC calibration),
+# THEN load this file. tests/cube_bench.py checks these values.
+#
+# Scripting (Lua bridge)
+SCR_ENABLE,1
+SCR_HEAP_SIZE,200000
+# CAN 2 -> DroneCAN, 1 Mbps, Cube = node 10
+CAN_P2_DRIVER,1
+CAN_D1_PROTOCOL,1
+CAN_P2_BITRATE,1000000
+CAN_D1_UC_NODE,10
+# GPS on GPS 2 port
+SERIAL4_PROTOCOL,5
+SERIAL4_BAUD,115
+GPS1_TYPE,1
+# Benewake TFmini-S on TELEM 2 (native driver, no Lua needed)
+SERIAL2_PROTOCOL,9
+SERIAL2_BAUD,115
+RNGFND1_TYPE,20
+RNGFND1_ORIENT,25
+RNGFND1_MIN_CM,10
+RNGFND1_MAX_CM,1000
+# Power module (PM02 analog). Calibrate VOLT_MULT / AMP_PERVLT afterwards
+BATT_MONITOR,4
+# No safety switch fitted
+BRD_SAFETY_DEFLT,0
+# 4S pack, 2.8 Ah per set. 4S3P shown; 4S2P -> BATT_CAPACITY,5600
+BATT_CAPACITY,8400
+BATT_LOW_VOLT,14.0
+BATT_CRT_VOLT,13.2
+MOT_BAT_VOLT_MAX,16.8
+MOT_BAT_VOLT_MIN,13.2
+# Failsafes: low -> RTL, critical -> land
+FS_GCS_ENABLE,0
+BATT_FS_LOW_ACT,2
+BATT_FS_CRT_ACT,1
+FENCE_ENABLE,1
+FENCE_ALT_MAX,40
+FENCE_RADIUS,150
+RTL_ALT,1500
