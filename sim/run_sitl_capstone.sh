@@ -22,8 +22,8 @@ RNGFND1_TYPE 100
 RNGFND1_ORIENT 25
 RNGFND1_MIN 0.1
 RNGFND1_MAX 12
-RTL_ALT 1500
-RTL_ALT_FINAL 800
+RTL_ALT_M 15
+RTL_ALT_FINAL_M 8
 PARM
 cd "$RUN"
 exec ~/ardupilot/Tools/autotest/sim_vehicle.py -v ArduCopter --console --map -w \

@@ -27,7 +27,10 @@ import time
 
 import cv2
 import numpy as np
-from pupil_apriltags import Detector
+try:
+    from pupil_apriltags import Detector
+except ImportError:  # 32-bit Pi (Bullseye armv7l): no pupil wheel; pyapriltags has the same API and C library
+    from pyapriltags import Detector
 
 # ---------------- pad geometry (agreed with mech) ----------------
 # tag id -> (east_m, north_m, black-square size m) on the printed pad; page "up" = north = ID 1

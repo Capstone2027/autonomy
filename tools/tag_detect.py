@@ -21,7 +21,10 @@ import time
 
 import cv2
 import numpy as np
-from pupil_apriltags import Detector
+try:
+    from pupil_apriltags import Detector
+except ImportError:  # 32-bit Pi (Bullseye armv7l): no pupil wheel; pyapriltags has the same API and C library
+    from pyapriltags import Detector
 
 DEFAULT_SIZES = {0: 0.360, 1: 0.100, **{i: 0.100 for i in range(2, 6)}, **{i: 0.050 for i in range(6, 18)}}
 

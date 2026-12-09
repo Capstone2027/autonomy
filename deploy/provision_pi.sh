@@ -40,12 +40,19 @@ systemctl enable can0.service
 # Python venv. --system-site-packages = use apt's picamera2/OpenCV (pip builds are too slow on a Pi 3).
 # Do NOT install python-can: pydronecan then uses it and breaks; without it uses its own SocketCAN driver.
 sudo -u "$USER_NAME" python3 -m venv --system-site-packages "/home/$USER_NAME/drone-venv"
-sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" install dronecan pupil-apriltags pymavlink piexif psutil pyyaml
+sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" install --upgrade pip wheel setuptools
+sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" install dronecan piexif psutil pyyaml
+# AprilTag detector: pupil-apriltags has no 32-bit (armv7l) wheel and fails to build on Bullseye; pyapriltags is the same
+# C library with the same Python API and ships an armv7l wheel. The code imports whichever is installed.
+sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" install pupil-apriltags \
+  || sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" install pyapriltags
+# pymavlink is only for tests/cube_bench.py (USB checks); the flight code uses CAN. Do not fail setup over it.
+sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" install pymavlink || echo "pymavlink not installed (only needed for tests/cube_bench.py)"
 sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" uninstall -y python-can 2>/dev/null || true
 
 echo
 echo "Done. Reboot, then check:"
 echo "  ip -details link show can0        -> state UP, bitrate 1000000"
 echo "  candump can0                      -> frames from the Cube (node 10)"
-echo "  rpicam-hello --list-cameras       -> imx708"
+echo "  rpicam-hello --list-cameras       -> imx708   (Bullseye: libcamera-hello --list-cameras)"
 echo "  source ~/drone-venv/bin/activate && python3 onboard/airside_bus.py --iface can0"

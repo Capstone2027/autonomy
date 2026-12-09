@@ -31,7 +31,7 @@ EXPECTED = {
     "BATT_MONITOR": (4, "analog V + I (PM02)"),
     "BRD_SAFETY_DEFLT": (0, "no safety switch fitted"),
     "SCR_HEAP_SIZE": (None, "300000 recommended for the bridge"),
-    "RTL_ALT_FINAL": (800, "RTL hovers 8 m over the dock for precision landing"),
+    "RTL_ALT_FINAL_M": (8, "RTL hovers 8 m over the dock for precision landing"),
     "CAPS_WD_TIME": (None, "Lua bridge loaded? (param exists only when capstone_bridge.lua runs)"),
     "BATT_LOW_VOLT": (14.0, "4S: 3.5 V/cell -> RTL"),
     "BATT_CRT_VOLT": (13.2, "4S: 3.3 V/cell -> land"),

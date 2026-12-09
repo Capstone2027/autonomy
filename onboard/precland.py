@@ -10,7 +10,7 @@
 
 Sequence (the Cube's Lua bridge does the flying; see docs/precision_landing.md):
   1. wait for DRONE_STATE, armed and flying
-  2. --rtl: send RTL, the Cube flies home and hovers at RTL_ALT_FINAL (8 m) over the dock
+  2. --rtl: send RTL, the Cube flies home and hovers at RTL_ALT_FINAL_M (8 m) over the dock
   3. stream LandTarget every camera frame (valid or not) -- the Cube needs the stream to accept PRECLAND
   4. pad seen in 5 frames in a row -> send PRECLAND
   5. follow precland_state: ALIGNING -> DESCENDING -> BLIND (LAND mode) -> LANDED   (or LOST -> FAILED -> RTL)

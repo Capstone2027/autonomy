@@ -26,7 +26,10 @@ def bench_jpeg(cam, n):
 
 
 def bench_tags(cam, n_frames):
-    from pupil_apriltags import Detector
+    try:
+        from pupil_apriltags import Detector
+    except ImportError:
+        from pyapriltags import Detector
     import cv2
     cfg = cam.create_video_configuration(main={"size": (640, 360), "format": "RGB888"},
                                          raw={"size": (2304, 1296)})

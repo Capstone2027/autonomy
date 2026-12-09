@@ -6,6 +6,7 @@
 # Do the normal setup wizard first (frame, accel, compass, radio, ESC calibration),
 # THEN load this file. tests/cube_bench.py checks these values.
 #
+# Parameter names are the ArduCopter 4.7 names (4.7 renamed RNGFND1_*_CM -> RNGFND1_MIN/MAX in m, RTL_ALT -> RTL_ALT_M, RTL_ALT_FINAL -> RTL_ALT_FINAL_M).
 # Needs ArduCopter 4.7.x or newer: the Lua bridge uses DroneCAN_Handle (not in 4.6 or older)
 # Scripting (lua/capstone_bridge.lua in APM/scripts on the SD card)
 SCR_ENABLE,1
@@ -24,8 +25,8 @@ SERIAL2_PROTOCOL,9
 SERIAL2_BAUD,115
 RNGFND1_TYPE,20
 RNGFND1_ORIENT,25
-RNGFND1_MIN_CM,10
-RNGFND1_MAX_CM,1000
+RNGFND1_MIN,0.1
+RNGFND1_MAX,10
 # Power module (PM02 analog). Calibrate VOLT_MULT / AMP_PERVLT afterwards
 BATT_MONITOR,4
 # No safety switch fitted
@@ -45,9 +46,9 @@ BATT_FS_CRT_ACT,1
 FENCE_ENABLE,1
 FENCE_ALT_MAX,40
 FENCE_RADIUS,150
-RTL_ALT,1500
+RTL_ALT_M,15
 # RTL hovers 8 m over home instead of landing: the Pi then runs precision landing
-RTL_ALT_FINAL,800
+RTL_ALT_FINAL_M,8
 # Lua bridge (CAPS_*): watchdog 2 s -> RTL; precision landing gains as tested in SITL.
 # These exist only after capstone_bridge.lua has run once: load this file again after the first boot with the script.
 CAPS_WD_TIME,2.0
