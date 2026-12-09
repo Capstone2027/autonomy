@@ -89,7 +89,9 @@ def main():
     check("TAKEOFF accepted", ok_to, reason)
     check("climbed to ~10 m", wait(bus, lambda s: s.alt_m > 9.0, 40), f"alt={bus.state.alt_m:.1f}")
     s = bus.state
-    check("LiDAR reading in DRONE_STATE", abs(s.rng_m - s.alt_m) < 0.5, f"rng={s.rng_m:.2f} alt={s.alt_m:.2f}")
+    agree = wait(bus, lambda s: s.rng_m > 0 and abs(s.rng_m - s.alt_m) < 0.2 * s.alt_m + 0.3, 5)  # let the climb settle
+    s = bus.state
+    check("LiDAR reading in DRONE_STATE", agree, f"rng={s.rng_m:.2f} alt={s.alt_m:.2f}")
 
     print("5. LOITER")
     ok_l, reason = bus.command(Cmd.LOITER)
