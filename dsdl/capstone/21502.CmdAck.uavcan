@@ -1,4 +1,4 @@
-# CMD_ACK: Cube or power board -> Pi, one per command
+# CMD_ACK  Cube Lua bridge -> Pi.  One per DroneCmd (same seq).
 uint8 OK = 0
 uint8 REFUSED = 1
 uint8 REASON_NONE = 0
@@ -6,6 +6,9 @@ uint8 REASON_CONTACTS_LIVE = 1
 uint8 REASON_NO_GPS = 2
 uint8 REASON_WRONG_STATE = 3
 uint8 REASON_ARMING_CHECK = 4
+uint8 REASON_NO_TARGET = 5
+uint8 REASON_MODE_CHANGE_FAILED = 6
+uint8 to_node               # node that sent the DroneCmd (acks are broadcast; ignore ones not for you)
 uint8 seq
 uint8 result
 uint8 reason

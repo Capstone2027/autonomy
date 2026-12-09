@@ -1,5 +1,5 @@
-# CHARGE_STATUS: power board -> everyone, 1 Hz
-bool docked               # seated on the dock contacts
-bool contacts_live        # contacts energized (Lua blocks arming while true)
-bool charging
-uint8 fault_code          # 0 = no fault
+# CHARGE_STATUS  power board (node 30) -> all, 1 Hz.  The Cube blocks arming while contacts_live != 0.
+uint8 docked              # 1 = drone sensed on the pad
+uint8 contacts_live       # 1 = charge contacts energised (arming is blocked)
+uint8 charging            # 1 = charger running
+uint8 fault_code          # 0 = ok

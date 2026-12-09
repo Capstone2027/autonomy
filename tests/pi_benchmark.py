@@ -1,96 +1,65 @@
 #!/usr/bin/env python3
-"""Pi 3 B+ speed checks, runnable before the camera or CAN HAT arrive.
+"""Pi 3 B+ bench numbers the design depends on (run on the Pi, camera connected).
 
-  1. 12 MP JPEG encode time  -> sets the minimum gap between survey photos
-  2. AprilTag detection rate at 640x480 -> how fast LAND_TARGET can update
+    source ~/drone-venv/bin/activate
+    python3 tests/pi_benchmark.py --camera            # JPEG save time + tag detection rate
+    python3 tests/pi_benchmark.py --camera --n 20     # more samples
 
-    python3 tests/pi_benchmark.py
-    python3 tests/pi_benchmark.py --camera   # also time a real 12 MP still (Camera Module 3 fitted)
-
-Targets: JPEG < 2 s per photo; tag detection >= 5 Hz (10 Hz ideal).
+Reports:
+  * full-resolution (4608 x 2592) capture + JPEG save time  -> sets the survey image interval (report assumes 2 s)
+  * AprilTag detection rate on the 640 x 360 tracking stream -> sets the landing controller update rate (SITL used 15 fps)
 """
-import argparse
-import time
-
-import cv2
-import numpy as np
+import argparse, os, statistics, tempfile, time
 
 
-def bench_jpeg(runs=3):
-    h, w = 2592, 4608  # Camera Module 3 full resolution (12 MP)
-    rng = np.random.default_rng(0)
-    # Smooth noise compresses like a real photo better than pure random noise
-    small = rng.integers(0, 255, (h // 16, w // 16, 3), dtype=np.uint8)
-    img = cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC)
+def bench_jpeg(cam, n):
+    from picamera2 import Picamera2  # noqa: F401  (import check)
+    cfg = cam.create_still_configuration(main={"size": (4608, 2592)})
+    cam.switch_mode(cfg)
     times = []
-    for _ in range(runs):
-        t0 = time.perf_counter()
-        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        times.append(time.perf_counter() - t0)
-    avg = sum(times) / len(times)
-    print(f"12 MP JPEG encode: {avg:.2f} s per photo ({len(buf) / 1e6:.1f} MB)  "
-          f"-> {'OK' if avg < 2 else 'SLOW: use a lower capture resolution'}")
+    with tempfile.TemporaryDirectory() as d:
+        for i in range(n):
+            t0 = time.monotonic()
+            cam.capture_file(os.path.join(d, f"img{i}.jpg"))
+            times.append(time.monotonic() - t0)
+    return times
 
 
-def make_tag_frame():
-    """640x480 grey frame with one tag36h11 (id 0), ~120 px wide."""
-    aruco = getattr(cv2, "aruco", None)
-    if aruco is None:
-        return None
-    d = aruco.getPredefinedDictionary(aruco.DICT_APRILTAG_36h11)
-    if hasattr(aruco, "generateImageMarker"):      # OpenCV >= 4.7
-        tag = aruco.generateImageMarker(d, 0, 100)
-    else:                                          # OpenCV 4.6 (Debian Bookworm)
-        tag = aruco.drawMarker(d, 0, 100)
-    tag = cv2.copyMakeBorder(tag, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255)
-    frame = np.full((480, 640), 128, np.uint8)
-    y, x = 180, 260
-    frame[y:y + tag.shape[0], x:x + tag.shape[1]] = tag
-    return frame
+def bench_tags(cam, n_frames):
+    from pupil_apriltags import Detector
+    import cv2
+    cfg = cam.create_video_configuration(main={"size": (640, 360), "format": "RGB888"},
+                                         raw={"size": (2304, 1296)})
+    cam.switch_mode(cfg)
+    det = Detector(families="tag36h11", nthreads=4, quad_decimate=1.0)
+    t0 = time.monotonic(); found = 0
+    for _ in range(n_frames):
+        gray = cv2.cvtColor(cam.capture_array("main"), cv2.COLOR_RGB2GRAY)
+        found += len(det.detect(gray))
+    dt = time.monotonic() - t0
+    return n_frames / dt, found
 
 
-def bench_apriltag(runs=50):
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--camera", action="store_true", help="run the camera benchmarks")
+    ap.add_argument("--n", type=int, default=10, help="full-resolution JPEGs to save")
+    ap.add_argument("--frames", type=int, default=150, help="tracking frames to run the detector on")
+    a = ap.parse_args()
+    if not a.camera:
+        ap.error("pass --camera (a camera must be connected)")
+    from picamera2 import Picamera2
+    cam = Picamera2(); cam.start()
     try:
-        from pupil_apriltags import Detector
-    except ImportError:
-        print("AprilTag: pupil-apriltags not installed (pip install pupil-apriltags)")
-        return
-    frame = make_tag_frame()
-    if frame is None:
-        print("AprilTag: OpenCV has no aruco module, timing on a blank frame instead")
-        frame = np.full((480, 640), 128, np.uint8)
-    det = Detector(families="tag36h11", nthreads=4, quad_decimate=2.0)
-    found = det.detect(frame)
-    t0 = time.perf_counter()
-    for _ in range(runs):
-        det.detect(frame)
-    rate = runs / (time.perf_counter() - t0)
-    ids = [d.tag_id for d in found]
-    print(f"AprilTag 640x480: {rate:.1f} detections/s, tags found: {ids}  "
-          f"-> {'OK' if rate >= 5 else 'SLOW: lower resolution or raise quad_decimate'}")
-
-
-def bench_camera():
-    try:
-        from picamera2 import Picamera2
-    except ImportError:
-        print("Camera: picamera2 not available")
-        return
-    cam = Picamera2()
-    cam.configure(cam.create_still_configuration(buffer_count=1))
-    cam.start()
-    time.sleep(2)
-    t0 = time.perf_counter()
-    cam.capture_file("/tmp/bench_12mp.jpg")
-    print(f"Camera 12 MP capture + save: {time.perf_counter() - t0:.2f} s")
-    cam.stop()
+        j = bench_jpeg(cam, a.n)
+        print(f"Full-res JPEG save: median {statistics.median(j):.2f} s, max {max(j):.2f} s over {len(j)}"
+              f"   (report assumes 1 s save, 2 s interval)")
+        fps, found = bench_tags(cam, a.frames)
+        print(f"Tag detection @ 640x360: {fps:.1f} fps, {found} tags seen in {a.frames} frames"
+              f"   (SITL used 15 fps; point the camera at a printed tag)")
+    finally:
+        cam.stop()
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--camera", action="store_true")
-    args = ap.parse_args()
-    bench_jpeg()
-    bench_apriltag()
-    if args.camera:
-        bench_camera()
+    main()

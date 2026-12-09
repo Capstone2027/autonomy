@@ -1,75 +1,46 @@
 #!/usr/bin/env python3
-"""Fake power board (DroneCAN node 30) for testing without the real board.
+"""Fake dock power board (node 30) for bench and SITL tests.
 
-Broadcasts ChargeStatus at 1 Hz and answers ChargeCmd with CmdAck, using the
-same message spec the real firmware will implement.
+    python3 sim/fake_power_board.py --iface vcan0              # docked, contacts live (Cube refuses ARM)
+    python3 sim/fake_power_board.py --iface vcan0 --undocked   # contacts off (ARM allowed)
 
-    python3 sim/fake_power_board.py --iface vcan0              # docked, charging
-    python3 sim/fake_power_board.py --iface vcan0 --undocked   # drone away from dock
-
-Behaviour:
-  - STOP  -> charging off, contacts de-energized (contacts_live = False)
-  - START -> refused unless docked; otherwise charging on, contacts live
+Sends CHARGE_STATUS at 1 Hz and obeys CHARGE_CMD (STOP turns contacts off; START refused unless docked).
+Reports NodeStatus OPERATIONAL/OK: ArduPilot blocks arming while any DroneCAN node is unhealthy or
+still initialising -- the real power board firmware must do the same.
 """
 import argparse
 import os
+import sys
 import time
 
-import dronecan
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "onboard"))
+from airside_bus import NODE_POWER, AirsideBus  # noqa: E402
 
-DSDL = os.path.join(os.path.dirname(__file__), "..", "dsdl", "capstone")
-dronecan.load_dsdl(DSDL)
-cap = dronecan.thirdparty.capstone
+ap = argparse.ArgumentParser()
+ap.add_argument("--iface", default="vcan0")
+ap.add_argument("--undocked", action="store_true")
+a = ap.parse_args()
 
-START, STOP = 1, 2
-OK, REFUSED = 0, 1
-REASON_NONE, REASON_WRONG_STATE = 0, 3
+bus = AirsideBus(a.iface, node_id=NODE_POWER)
+st = {"docked": 0 if a.undocked else 1, "live": 0 if a.undocked else 1}
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--iface", default="vcan0")
-    ap.add_argument("--undocked", action="store_true")
-    args = ap.parse_args()
-
-    state = {"docked": not args.undocked, "charging": not args.undocked}
-    state["contacts_live"] = state["charging"]
-
-    node = dronecan.make_node(args.iface, node_id=30, bitrate=1000000)
-
-    def on_charge_cmd(event):
-        msg = event.message
-        if msg.command == STOP:
-            state["charging"] = False
-            state["contacts_live"] = False
-            result, reason = OK, REASON_NONE
-        elif msg.command == START and state["docked"]:
-            state["charging"] = True
-            state["contacts_live"] = True
-            result, reason = OK, REASON_NONE
+def on_cmd(e):
+    m = e.message
+    if m.command == 2:
+        st["live"] = 0
+        print("STOP -> contacts off")
+    elif m.command == 1:
+        if st["docked"]:
+            st["live"] = 1
+            print("START -> contacts live")
         else:
-            result, reason = REFUSED, REASON_WRONG_STATE
-        print(f"[power] ChargeCmd {msg.command} seq={msg.seq} -> {'OK' if result == OK else 'REFUSED'}; state={state}")
-        node.broadcast(cap.CmdAck(seq=msg.seq, result=result, reason=reason))
-
-    node.add_handler(cap.ChargeCmd, on_charge_cmd)
-    print(f"[power] node 30 on {args.iface}, state={state}")
-
-    next_status = 0.0
-    try:
-        while True:
-            if time.time() >= next_status:
-                node.broadcast(cap.ChargeStatus(docked=state["docked"],
-                                                contacts_live=state["contacts_live"],
-                                                charging=state["charging"],
-                                                fault_code=0))
-                next_status = time.time() + 1.0
-            node.spin(0.1)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.close()
+            print("START refused: not docked")
 
 
-if __name__ == "__main__":
-    main()
+bus.node.add_handler(bus.t.ChargeCmd, on_cmd)
+print(f"power board on {a.iface}: docked={st['docked']} contacts_live={st['live']}")
+while True:
+    bus.node.broadcast(bus.t.ChargeStatus(docked=st["docked"], contacts_live=st["live"],
+                                          charging=st["live"], fault_code=0))
+    bus.spin(1.0)
