@@ -4,7 +4,9 @@
     python3 tools/make_tags.py --out tags/
 
 Outputs (all exact physical size, 300 dpi; print at 100% / "actual size"):
-  pad_layout_600x450mm.pdf   landing pad: big tag ID 0 (360 mm) + small tag ID 1 (100 mm, = landing point)
+  pad_plus_800mm.pdf         FINAL landing pad (agreed with mech): ID 0 = 360 mm in the centre (touchdown
+                             point), IDs 1-4 = 100 mm at N/E/S/W, centres 330 mm out. 800 x 800 mm, print shop
+  pad_layout_600x450mm.pdf   older two-tag pad, kept for bench tests
                              -> print-shop / plotter size, mount on a rigid flat board
   pad_tag0_160mm_letter.pdf  ID 0 at 160 mm on US Letter, for bench tests
   tags_100mm_letter.pdf      IDs 2-5 at 100 mm, two per page
@@ -91,6 +93,20 @@ def make_pad(out):
     return off0
 
 
+def make_plus_pad(out):
+    """800 x 800 mm plus pattern: ID 0 (360 mm) centre, IDs 1-4 (100 mm) N/E/S/W at 330 mm."""
+    w = mm2px(800)
+    page = Image.new("L", (w, w), 255)
+    d = ImageDraw.Draw(page)
+    c = mm2px(400)
+    place_tag(page, d, 0, 360, c, c, label=False)
+    for tid, (dx, dy) in {1: (0, -330), 2: (330, 0), 3: (0, 330), 4: (-330, 0)}.items():
+        place_tag(page, d, tid, 100, c + mm2px(dx), c + mm2px(dy), label=False)
+    d.text((mm2px(15), mm2px(780)), "Landing pad v2 | centre ID 0: 360 mm (touchdown) | ID 1 N, 2 E, 3 S, 4 W: 100 mm "
+           "at 330 mm | top of page = drone forward | print at 100%", fill=0, font=font(mm2px(6)))
+    save_pdf([page], os.path.join(out, "pad_plus_800mm.pdf"))
+
+
 def make_letter_tags(out):
     page, d = letter_page()
     place_tag(page, d, 0, 160, LETTER[0] // 2, mm2px(110))
@@ -141,6 +157,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="tags")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
+    make_plus_pad(args.out)
     off0 = make_pad(args.out)
     make_letter_tags(args.out)
     make_charuco(args.out)

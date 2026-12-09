@@ -6,7 +6,7 @@
     python3 tests/cube_bench.py --arm                 # also does a 5 s props-off arm test
     python3 tests/cube_bench.py --port udp:127.0.0.1:14550   # against SITL
 
-Checks: heartbeat, firmware version (needs ArduPilot 4.5+ for DroneCAN_Handle in Lua),
+Checks: heartbeat, firmware version (needs ArduCopter 4.7+ for DroneCAN_Handle in Lua),
 our key params, GPS fix, rangefinder reading, battery voltage, Lua scripts running.
 Exit code 0 = everything PASS.
 """
@@ -30,10 +30,12 @@ EXPECTED = {
     "RNGFND1_ORIENT": (25, "pointing down"),
     "BATT_MONITOR": (4, "analog V + I (PM02)"),
     "BRD_SAFETY_DEFLT": (0, "no safety switch fitted"),
-    "SCR_HEAP_SIZE": (None, "raise to 200000+ if scripts run out of memory"),
+    "SCR_HEAP_SIZE": (None, "300000 recommended for the bridge"),
+    "RTL_ALT_FINAL": (800, "RTL hovers 8 m over the dock for precision landing"),
+    "CAPS_WD_TIME": (None, "Lua bridge loaded? (param exists only when capstone_bridge.lua runs)"),
     "BATT_LOW_VOLT": (14.0, "4S: 3.5 V/cell -> RTL"),
     "BATT_CRT_VOLT": (13.2, "4S: 3.3 V/cell -> land"),
-    "BATT_CAPACITY": (None, "5600 for 4S2P, 8400 for 4S3P"),
+    "BATT_CAPACITY": (8400, "4S2P, 8.4 Ah"),
     "BATT_VOLT_MULT": (None, "calibrate against a multimeter"),
     "BATT_AMP_PERVLT": (None, "calibrate against a clamp meter / charger"),
 }
@@ -82,7 +84,7 @@ def main():
     if v:
         sw = v.flight_sw_version
         maj, mnr, pat = sw >> 24 & 0xFF, sw >> 16 & 0xFF, sw >> 8 & 0xFF
-        check("firmware >= 4.5", (maj, mnr) >= (4, 5), f"ArduPilot {maj}.{mnr}.{pat}")
+        check("firmware >= 4.7", (maj, mnr) >= (4, 7), f"ArduPilot {maj}.{mnr}.{pat} (Lua DroneCAN_Handle needs 4.7+)")
     else:
         check("firmware version", False, "no AUTOPILOT_VERSION reply")
 

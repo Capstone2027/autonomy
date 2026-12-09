@@ -1,6 +1,6 @@
-# MISSION_ITEM: Pi -> Cube, before each flight. Answered by CmdAck (seq = index).
+# MISSION_ITEM  Pi -> Cube (reserved; v1 missions are uploaded over MAVLink by the laptop)
 uint16 index
 uint16 total
-int32 lat_e7              # degrees * 1e7
-int32 lon_e7              # degrees * 1e7
-float32 alt_m             # metres above home
+int32 lat_e7
+int32 lon_e7
+float32 alt_m

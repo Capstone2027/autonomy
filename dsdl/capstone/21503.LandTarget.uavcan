@@ -1,5 +1,11 @@
-# LAND_TARGET: Pi -> Cube, ~10 Hz during docking. Body frame, metres.
-float32 x_m               # + = tag is forward of the drone
-float32 y_m               # + = tag is right of the drone
-float32 distance_m        # camera-estimated distance to the tag
-bool valid                # false = tag not currently visible
+# LAND_TARGET  Pi tag localizer -> Cube, ~10 Hz while precision landing.
+# Pad centre relative to the drone, in the DRONE BODY frame (x forward, y right, z down), metres.
+# yaw_rad = how far the pad's "up" (ID 1, north tag) is rotated from drone forward; the Cube
+# yaws by this amount to line up with the funnel.  valid = 0 -> no tag this frame.
+float32 x_m
+float32 y_m
+float32 z_m               # distance down to the pad from tag size (cross-check for the LiDAR)
+float32 yaw_rad
+uint8 valid
+uint8 num_tags            # tags used in this estimate (0-5)
+uint16 frame_age_ms       # camera frame time -> send time (latency)

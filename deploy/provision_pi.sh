@@ -1,59 +1,51 @@
 #!/usr/bin/env bash
-# Set up a Raspberry Pi 3 B+ running Raspberry Pi OS Lite 64-bit (Bookworm).
-# Run on the Pi from the repo root:
-#
-#   bash deploy/provision_pi.sh                # CAN HAT with a 12 MHz crystal
-#   CAN_OSC=8000000 bash deploy/provision_pi.sh  # if the HAT's crystal says 8 MHz
-#
-# Safe to re-run. Reboot afterwards.
-set -euo pipefail
+# Raspberry Pi 3 B+ (Bookworm 64-bit) setup for the airside software.   sudo deploy/provision_pi.sh
+#   - camera + OpenCV + AprilTag + DroneCAN in a venv
+#   - Waveshare RS485 CAN HAT (MCP2515 on SPI, interrupt GPIO 25) as can0 at 1 Mbps, up at boot
+# Crystal: 12 MHz on current HATs (default). Read the can on the HAT: if it says 8.000, run
+#   sudo CAN_OSC=8000000 deploy/provision_pi.sh
+set -e
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+USER_NAME="${SUDO_USER:-pi}"
+OSC="${CAN_OSC:-12000000}"
+CFG=/boot/firmware/config.txt; [ -f "$CFG" ] || CFG=/boot/config.txt
 
-CAN_OSC="${CAN_OSC:-12000000}"
-CONFIG=/boot/firmware/config.txt
-VENV="$HOME/drone-venv"
+apt-get update
+apt-get install -y git can-utils python3-venv python3-picamera2 python3-opencv python3-numpy
 
-echo "== Board =="
-tr -d '\0' < /proc/device-tree/model; echo
-free -h | head -2
+# CAN HAT overlay
+grep -q "^dtparam=spi=on" "$CFG" || echo "dtparam=spi=on" >> "$CFG"
+sed -i '/dtoverlay=mcp2515-can0/d' "$CFG"
+echo "dtoverlay=mcp2515-can0,oscillator=${OSC},interrupt=25,spimaxfrequency=2000000" >> "$CFG"
 
-echo "== System packages =="
-sudo apt-get update
-sudo apt-get install -y git can-utils python3-venv python3-pip \
-  python3-picamera2 python3-opencv python3-numpy
-
-echo "== Boot config: SPI + CAN HAT overlay (crystal ${CAN_OSC} Hz) =="
-add_line() { grep -qxF "$1" "$CONFIG" || echo "$1" | sudo tee -a "$CONFIG" >/dev/null; }
-add_line "dtparam=spi=on"
-add_line "dtoverlay=mcp2515-can0,oscillator=${CAN_OSC},interrupt=25,spimaxfrequency=2000000"
-# camera_auto_detect=1 is already the default on Bookworm (detects Camera Module 3)
-
-echo "== Bring can0 up at boot (only once the HAT is fitted) =="
-sudo tee /etc/systemd/system/can0.service >/dev/null <<'EOF'
+# can0 up at boot, 1 Mbps (must match CAN_P2_BITRATE on the Cube and the power board)
+cat > /etc/systemd/system/can0.service <<UNIT
 [Unit]
-Description=Bring up can0 (Waveshare RS485 CAN HAT) for DroneCAN
+Description=CAN bus can0 at 1 Mbps
+After=network.target
 ConditionPathExists=/sys/class/net/can0
-After=network-pre.target
-
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/sbin/ip link set can0 up type can bitrate 1000000
+ExecStart=/sbin/ip link set can0 up type can bitrate 1000000 restart-ms 100
+ExecStart=/sbin/ip link set can0 txqueuelen 1000
 ExecStop=/sbin/ip link set can0 down
-
 [Install]
 WantedBy=multi-user.target
-EOF
-sudo systemctl daemon-reload
-sudo systemctl enable can0.service
+UNIT
+systemctl daemon-reload
+systemctl enable can0.service
 
-echo "== Project venv (sees apt's picamera2 + OpenCV) =="
-python3 -m venv --system-site-packages "$VENV"
-"$VENV/bin/pip" install --upgrade pip
-"$VENV/bin/pip" install dronecan python-can pupil-apriltags piexif psutil pyyaml
+# Python venv. --system-site-packages = use apt's picamera2/OpenCV (pip builds are too slow on a Pi 3).
+# Do NOT install python-can: pydronecan then uses it and breaks; without it uses its own SocketCAN driver.
+sudo -u "$USER_NAME" python3 -m venv --system-site-packages "/home/$USER_NAME/drone-venv"
+sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" install dronecan pupil-apriltags pymavlink piexif psutil pyyaml
+sudo -u "$USER_NAME" "/home/$USER_NAME/drone-venv/bin/pip" uninstall -y python-can 2>/dev/null || true
 
 echo
-echo "Done. Reboot, then:"
-echo "  source $VENV/bin/activate"
-echo "  python3 tests/pi_benchmark.py            # speed checks, no camera needed"
-echo "  bash sim/start_vcan.sh                   # virtual CAN on the Pi itself"
-echo "  python3 sim/hello_bus.py cube --iface vcan0  &  python3 sim/hello_bus.py pi --iface vcan0"
+echo "Done. Reboot, then check:"
+echo "  ip -details link show can0        -> state UP, bitrate 1000000"
+echo "  candump can0                      -> frames from the Cube (node 10)"
+echo "  rpicam-hello --list-cameras       -> imx708"
+echo "  source ~/drone-venv/bin/activate && python3 onboard/airside_bus.py --iface can0"

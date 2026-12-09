@@ -1,9 +1,14 @@
-# DRONE_CMD: Pi -> Cube (Lua bridge). Answered by CmdAck with the same seq.
-uint8 ARM = 1
-uint8 DISARM = 2
-uint8 START_MISSION = 3
-uint8 RTL = 4
-uint8 LAND = 5            # start the precision descent
-uint8 ABORT = 6
+# DRONE_CMD  Pi (node 20) -> Cube Lua bridge (node 10).  Answered by CmdAck with the same seq.
+# Byte-aligned on purpose: the Lua side decodes it with string.unpack("<BB").
+uint8 ARM = 1             # refused while dock contacts are live (ChargeStatus)
+uint8 DISARM = 2          # only accepted on the ground
+uint8 START_MISSION = 3   # AUTO: fly the uploaded mission
+uint8 RTL = 4             # fly home at RTL_ALT (GPS)
+uint8 PRECLAND = 5        # start precision landing on the AprilTag pad (needs LandTarget stream)
+uint8 ABORT = 6           # stop precision landing and hold position (LOITER)
+uint8 LOITER = 7          # hold position here
+uint8 TAKEOFF = 8         # GUIDED takeoff to param_m (only for bench / tests; missions take off themselves)
+uint8 PRECLOITER = 9      # M2 precision loiter: hold over the pad using the tags (param_m > 0: settle at that height)
 uint8 command
 uint8 seq
+float32 param_m           # TAKEOFF altitude, otherwise 0

@@ -1,11 +1,22 @@
-# DRONE_STATE: Cube (Lua bridge) -> Pi, 10 Hz
-uint8 mode                # ArduPilot mode number
-bool armed
+# DRONE_STATE  Cube Lua bridge -> Pi, 10 Hz.  Everything the Pi needs to tag images and run the state machine.
+uint8 PL_IDLE = 0         # precland_state values
+uint8 PL_ALIGNING = 1     # tracking the pad, centring + yawing, holding height
+uint8 PL_DESCENDING = 2   # centred, descending
+uint8 PL_BLIND = 3        # tags out of view (< ~0.6 m), committed final descent on LiDAR
+uint8 PL_LANDED = 4
+uint8 PL_LOST = 5         # target lost, holding / climbing to re-acquire
+uint8 PL_FAILED = 6       # gave up -> RTL
+uint8 PL_HOLDING = 7      # precision loiter: centred over the pad (within 10 cm) and holding
+uint8 mode                # ArduCopter mode number (3 AUTO, 4 GUIDED, 5 LOITER, 6 RTL, 9 LAND)
+uint8 armed
+uint8 battery_pct         # 255 = unknown
+uint8 precland_state
 int32 lat_e7
 int32 lon_e7
-float32 alt_m             # metres above home
+float32 alt_m             # above home
+float32 rng_m             # downward LiDAR, -1 = no reading
 float32 roll_rad
 float32 pitch_rad
-float32 yaw_rad
-uint8 battery_pct
-uint64 gps_time_us        # GPS time, microseconds since Unix epoch
+float32 yaw_rad           # heading, 0 = north
+float32 volt_v
+uint64 gps_time_us        # unix time from GPS, 0 = no GPS time

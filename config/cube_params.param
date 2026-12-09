@@ -1,11 +1,15 @@
-# Capstone Cube Orange+ baseline params. Load in Mission Planner:
+# Capstone Cube Orange+ baseline params. Frame: Hexsoon EDU-450, 920KV motors, 10x4.5 props, 4S2P 8.4 Ah.
+# Load ArduPilot's Tools/Frame_params/Hexsoon-edu450.param FIRST (tuned PIDs, written for 3S),
+# then this file (it overrides the battery values for 4S).
+# Load in Mission Planner:
 #   Config > Full Parameter List > Load from file > Write Params > reboot.
 # Do the normal setup wizard first (frame, accel, compass, radio, ESC calibration),
 # THEN load this file. tests/cube_bench.py checks these values.
 #
-# Scripting (Lua bridge)
+# Needs ArduCopter 4.7.x or newer: the Lua bridge uses DroneCAN_Handle (not in 4.6 or older)
+# Scripting (lua/capstone_bridge.lua in APM/scripts on the SD card)
 SCR_ENABLE,1
-SCR_HEAP_SIZE,200000
+SCR_HEAP_SIZE,300000
 # CAN 2 -> DroneCAN, 1 Mbps, Cube = node 10
 CAN_P2_DRIVER,1
 CAN_D1_PROTOCOL,1
@@ -26,12 +30,14 @@ RNGFND1_MAX_CM,1000
 BATT_MONITOR,4
 # No safety switch fitted
 BRD_SAFETY_DEFLT,0
-# 4S pack, 2.8 Ah per set. 4S3P shown; 4S2P -> BATT_CAPACITY,5600
+# 4S2P pack, 8.4 Ah total
 BATT_CAPACITY,8400
 BATT_LOW_VOLT,14.0
 BATT_CRT_VOLT,13.2
 MOT_BAT_VOLT_MAX,16.8
 MOT_BAT_VOLT_MIN,13.2
+# ~53% throttle to hover 2.0 kg on these motors; ArduPilot learns the exact value in flight
+MOT_THST_HOVER,0.45
 # Failsafes: low -> RTL, critical -> land
 FS_GCS_ENABLE,0
 BATT_FS_LOW_ACT,2
@@ -40,3 +46,13 @@ FENCE_ENABLE,1
 FENCE_ALT_MAX,40
 FENCE_RADIUS,150
 RTL_ALT,1500
+# RTL hovers 8 m over home instead of landing: the Pi then runs precision landing
+RTL_ALT_FINAL,800
+# Lua bridge (CAPS_*): watchdog 2 s -> RTL; precision landing gains as tested in SITL.
+# These exist only after capstone_bridge.lua has run once: load this file again after the first boot with the script.
+CAPS_WD_TIME,2.0
+CAPS_WD_ACT,1
+CAPS_PL_KP,1.1
+CAPS_PL_KI,0.5
+CAPS_PL_VMAX,1.0
+CAPS_PL_VZ,0.7
